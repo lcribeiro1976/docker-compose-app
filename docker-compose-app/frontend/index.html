@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Cadastro de Produtos</title>  
+</head>
+<body>
+  <header>
+    <h1>📦 Cadastro de Produtos</h1>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <h2>Novo Produto</h2>
+      <div id="mensagem" class="mensagem"></div>
+      <div class="form-group">
+        <label>Nome do Produto</label>
+        <input type="text" id="nome" placeholder="Ex: Notebook Dell" />
+      </div>
+      <div class="form-group">
+        <label>Preço (R$)</label>
+        <input type="number" id="preco" placeholder="Ex: 2500.00" step="0.01" />
+      </div>
+      <div class="form-group">
+        <label>Quantidade</label>
+        <input type="number" id="quantidade" placeholder="Ex: 10" />
+      </div>
+      <button onclick="cadastrarProduto()">Cadastrar Produto</button>
+    </div>
+
+    <div class="card">
+      <h2>Produtos Cadastrados</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nome</th>
+            <th>Preço</th>
+            <th>Quantidade</th>
+            <th>Ação</th>
+          </tr>
+        </thead>
+        <tbody id="tabela-produtos">
+          <tr><td colspan="5" style="text-align:center">Carregando...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const API = 'http://localhost:3000';
+
+    function mostrarMensagem(texto, tipo) {
+      const el = document.getElementById('mensagem');
+      el.textContent = texto;
+      el.className = `mensagem ${tipo}`;
+      el.style.display = 'block';
+      setTimeout(() => el.style.display = 'none', 3000);
+    }
+
+    async function listarProdutos() {
+      try {
+        const res = await fetch(`${API}/produtos`);
+        const produtos = await res.json();
+        const tbody = document.getElementById('tabela-produtos');
+        if (produtos.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align:center">Nenhum produto cadastrado.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = produtos.map(p => `
+          <tr>
+            <td>${p.id}</td>
+            <td>${p.nome}</td>
+            <td>R$ ${parseFloat(p.preco).toFixed(2)}</td>
+            <td>${p.quantidade}</td>
+            <td><button class="btn-excluir" onclick="excluirProduto(${p.id})">Excluir</button></td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        document.getElementById('tabela-produtos').innerHTML =
+          '<tr><td colspan="5" style="text-align:center;color:red">Erro ao conectar com a API.</td></tr>';
+      }
+    }
+
+    async function cadastrarProduto() {
+      const nome = document.getElementById('nome').value.trim();
+      const preco = document.getElementById('preco').value;
+      const quantidade = document.getElementById('quantidade').value;
+
+      if (!nome || !preco || !quantidade) {
+        mostrarMensagem('Preencha todos os campos!', 'erro');
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API}/produtos`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nome, preco, quantidade })
+        });
+        if (res.ok) {
+          mostrarMensagem('Produto cadastrado com sucesso!', 'sucesso');
+          document.getElementById('nome').value = '';
+          document.getElementById('preco').value = '';
+          document.getElementById('quantidade').value = '';
+          listarProdutos();
+        }
+      } catch (err) {
+        mostrarMensagem('Erro ao cadastrar produto.', 'erro');
+      }
+    }
+
+    async function excluirProduto(id) {
+      if (!confirm('Deseja excluir este produto?')) return;
+      try {
+        await fetch(`${API}/produtos/${id}`, { method: 'DELETE' });
+        mostrarMensagem('Produto excluído!', 'sucesso');
+        listarProdutos();
+      } catch (err) {
+        mostrarMensagem('Erro ao excluir produto.', 'erro');
+      }
+    }
+
+    listarProdutos();
+    setInterval(listarProdutos, 5000);
+  </script>
+</body>
+</html>
